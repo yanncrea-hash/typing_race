@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOTYPE — Le jeu des mots</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080b16;color:#e9f4ff;
+ font-family:Arial,sans-serif;overflow:hidden;
+}
+header{
+ height:70px;display:flex;align-items:center;
+ justify-content:space-around;border-bottom:1px solid #202b42;
+ background:#0b1020;position:relative;z-index:2;
+}
+.logo{font-size:23px;font-weight:900;color:#42e8ff;letter-spacing:4px}
+.stat{text-align:center;font-size:11px;color:#8292ac}
+.stat b{display:block;color:white;font-size:18px;margin-top:4px}
+#game{
+ position:relative;height:calc(100vh - 70px);
+ overflow:hidden;
+ background:radial-gradient(ellipse at 50% 30%,#182c50,#080b16 80%);
+}
+#game:before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background-image:linear-gradient(#17233a33 1px,transparent 1px),
+ linear-gradient(90deg,#17233a33 1px,transparent 1px);
+ background-size:40px 40px;
+}
+#words{position:absolute;inset:0;pointer-events:none}
+.word{
+ position:absolute;padding:9px 15px;border-radius:12px;
+ background:linear-gradient(135deg,#142c4b,#102039);
+ border:1px solid #347ba0;color:#bcefff;
+ font-size:17px;font-weight:bold;letter-spacing:1px;
+ white-space:nowrap;box-shadow:0 5px 20px #00cfff22;
+ text-shadow:0 0 12px #28cfff77;
+}
+.word:before{content:"✦ ";color:#52eaff}
+.word.pop{animation:pop .35s ease forwards}
+@keyframes pop{
+ to{transform:scale(1.7) rotate(8deg);opacity:0}
+}
+#danger{
+ position:absolute;bottom:115px;width:100%;height:2px;
+ background:#ff5277;box-shadow:0 0 12px #ff365e;
+}
+#input{
+ position:absolute;bottom:35px;left:50%;
+ transform:translateX(-50%);width:min(440px,85%);
+ background:#14243d;border:1px solid #35cfff;
+ color:white;padding:16px;font-size:18px;text-align:center;
+ outline:none;border-radius:30px;
+ box-shadow:0 0 25px #36dfff33;
+}
+#input:focus{border-color:#8cf4ff}
+#help{
+ position:absolute;top:15px;width:100%;
+ text-align:center;color:#7187a8;font-size:12px;
+}
+.toast{
+ position:absolute;top:25%;left:50%;
+ transform:translateX(-50%);
+ color:#ffe66d;font-size:24px;font-weight:bold;
+ pointer-events:none;animation:toast 1s ease forwards;
+ z-index:3;white-space:nowrap;
+}
+@keyframes toast{
+ 0%{opacity:0;transform:translate(-50%,20px)}
+ 20%{opacity:1;transform:translate(-50%,0)}
+ 100%{opacity:0;transform:translate(-50%,-40px)}
+}
+#menu,#end{
+ position:absolute;inset:0;display:flex;
+ align-items:center;justify-content:center;
+ background:#080b16ed;z-index:5;
+}
+#end{display:none}
+.panel{
+ width:min(440px,90%);text-align:center;padding:35px;
+ background:#10182b;border:1px solid #263d5e;
+ border-radius:18px;box-shadow:0 0 50px #00cfff12;
+}
+h1{font-size:45px;letter-spacing:6px;color:#40eaff;margin:5px}
+h2{color:#40eaff;font-size:30px}
+.subtitle{color:#8799b8;margin-bottom:25px;line-height:1.6}
+button{
+ width:100%;padding:15px;margin:7px 0;
+ border:1px solid #2b506c;border-radius:9px;
+ background:#14243b;color:white;font-size:15px;
+ cursor:pointer;transition:.2s;
+}
+button:hover{background:#163c58;border-color:#40eaff;transform:scale(1.02)}
+button.primary{background:#087eaa;border:0;font-weight:bold}
+small{color:#8091ad;line-height:1.7}
+#combo{
+ position:absolute;top:60px;right:20px;
+ color:#ffe66d;font-weight:bold;font-size:14px;
+}
+@media(max-width:500px){
+ .logo{font-size:16px;letter-spacing:2px}
+ .stat{font-size:9px}
+ .stat b{font-size:15px}
+ .word{font-size:15px}
+ .panel{padding:24px}
+}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">MOTYPE ✦</div>
+ <div class="stat">SCORE<b id="score">0</b></div>
+ <div class="stat">NIVEAU<b id="level">1</b></div>
+ <div class="stat">VIES<b id="lives">❤️❤️❤️❤️❤️</b></div>
+ <div class="stat">MPM<b id="wpm">0</b></div>
+ <div class="stat">TEMPS<b id="time">∞</b></div>
+</header>
+
+<main id="game">
+ <div id="help">Tape les mots tranquillement avant qu'ils atteignent la ligne rose ✨</div>
+ <div id="combo">COMBO : x0</div>
+ <div id="words"></div>
+ <div id="danger"></div>
+ <input id="input" placeholder="Tape un mot ici..." autocomplete="off" disabled>
+
+ <section id="menu">
+  <div class="panel">
+   <h1>MOTYPE ✦</h1>
+   <div class="subtitle">
+    Bienvenue dans ton univers de mots !<br>
+    Prends ton temps et amuse-toi.
+   </div>
+   <button class="primary" onclick="start('endless')">🌈 MODE INFINI</button>
+   <button onclick="start('sprint')">⏱ SPRINT — 60 SECONDES</button>
+   <p><small>Des mots français, des étoiles et plein de surprises !</small></p>
+  </div>
+ </section>
+
+ <section id="end">
+  <div class="panel">
+   <h2 id="endTitle">BRAVO !</h2>
+   <p>⭐ Score : <b id="finalScore">0</b></p>
+   <p>⚡ Vitesse : <b id="finalWpm">0</b> MPM</p>
+   <p>🏆 Meilleur score : <b id="bestScore">0</b></p>
+   <button class="primary" onclick="start(mode)">🔄 REJOUER</button>
+   <button onclick="showMenu()">🏠 MENU PRINCIPAL</button>
+  </div>
+ </section>
+</main>
+
+<script>
+const vocabulary=[
+"bonjour","maison","voiture","clavier","soleil",
+"montagne","rivière","forêt","océan","nuage",
+"aventure","voyage","musique","cinéma","lecture",
+"français","vitesse","mémoire","créativité","énergie",
+"papillon","éléphant","girafe","renard","cheval",
+"chocolat","fromage","baguette","pomme","cerise",
+"planète","galaxie","étoile","fusée","univers",
+"astronaute","programmation","internet","réseau","robot",
+"amitié","bonheur","liberté","courage","patience",
+"fantastique","magnifique","extraordinaire","printemps",
+"automne","hiver","été","température","bibliothèque",
+"restaurant","laboratoire","découverte","arc-en-ciel",
+"ordinateur","fraise","papillon","merveille","cascade",
+"danse","dessin","jardin","étoile","forêt",
+"grenouille","dauphin","licorne","panda","koala",
+"avion","bateau","vélo","fusée","planète",
+"fleur","nuage","pluie","neige","soleil",
+"bonbon","gâteau","crêpe","vanille","caramel",
+"chanson","guitare","piano","concert","mélodie"
+];
+
+const game=document.getElementById("game");
+const wordsEl=document.getElementById("words");
+const input=document.getElementById("input");
+
+let words=[];
+let score=0,lives=5,level=1,combo=0;
+let mode="endless",running=false;
+let startTime=0,lastSpawn=0,lastFrame=0;
+let elapsed=0,correct=0;
+let animation;
+let spawnInterval=3500;
+
+function randomWord(){
+ return vocabulary[Math.floor(Math.random()*vocabulary.length)];
+}
+
+function toast(message){
+ const el=document.createElement("div");
+ el.className="toast";
+ el.textContent=message;
+ game.appendChild(el);
+ setTimeout(()=>el.remove(),1000);
+}
+
+function showMenu(){
+ running=false;
+ cancelAnimationFrame(animation);
+ input.disabled=true;
+ document.getElementById("end").style.display="none";
+ document.getElementById("menu").style.display="flex";
+ wordsEl.innerHTML="";
+ words=[];
+ document.getElementById("time").textContent="∞";
+}
+
+function start(selected){
+ cancelAnimationFrame(animation);
+ mode=selected;
+ words=[];
+ score=0;lives=5;level=1;combo=0;
+ correct=0;elapsed=0;
+ spawnInterval=3500;
+ startTime=performance.now();
+ lastSpawn=startTime;
+ lastFrame=startTime;
+
+ wordsEl.innerHTML="";
+ document.getElementById("menu").style.display="none";
+ document.getElementById("end").style.display="none";
+
+ input.disabled=false;
+ input.value="";
+ input.focus();
+
+ updateStats();
+ spawnWord();
+ spawnWord();
+
+ running=true;
+ animation=requestAnimationFrame(loop);
+}
+
+function spawnWord(){
+ const maxWords=3+Math.floor((level-1)/3);
+ if(words.length>=maxWords)return;
+
+ const el=document.createElement("div");
+ el.className="word";
+ const value=randomWord();
+ el.textContent=value;
+ wordsEl.appendChild(el);
+
+ const max=Math.max(10,game.clientWidth-el.offsetWidth-20);
+ const x=10+Math.random()*max;
+ el.style.left=x+"px";
+ el.style.top="-50px";
+
+ words.push({
+  value,x,y:-50,el,
+  speed:20+Math.min(level*2,20)+Math.random()*8
+ });
+}
+
+function updateStats(){
+ document.getElementById("score").textContent=score;
+ document.getElementById("level").textContent=level;
+ document.getElementById("lives").textContent="❤️".repeat(lives);
+ document.getElementById("combo").textContent="COMBO : x"+combo;
+
+ const minutes=Math.max((performance.now()-startTime)/60000,.001);
+ document.getElementById("wpm").textContent=Math.round(correct/5/minutes);
+}
+
+function loop(now){
+ if(!running)return;
+
+ const dt=Math.min((now-lastFrame)/1000,.05);
+ lastFrame=now;
+ elapsed=(now-startTime)/1000;
+
+ if(mode==="sprint"){
+  document.getElementById("time").textContent=Math.max(0,Math.ceil(60-elapsed));
+  if(elapsed>=60){
+   finish("SPRINT TERMINÉ ! 🎉");
+   return;
+  }
+ }else{
+  document.getElementById("time").textContent="∞";
+ }
+
+ if(now-lastSpawn>spawnInterval){
+  spawnWord();
+  lastSpawn=now;
+ }
+
+ const danger=game.clientHeight-130;
+
+ for(let i=words.length-1;i>=0;i--){
+  const w=words[i];
+  w.y+=w.speed*dt;
+  w.el.style.top=w.y+"px";
+
+  if(w.y>danger){
+   w.el.remove();
+   words.splice(i,1);
+   lives--;
+   combo=0;
+   toast("Oups ! 💫");
+   updateStats();
+
+   if(lives<=0){
+    finish("ON RECOMMENCE ? 🌟");
+    return;
+   }
+  }
+ }
+
+ if(score>=level*120){
+  level++;
+  spawnInterval=Math.max(2200,3500-level*100);
+  toast("NIVEAU "+level+" ! ⭐");
+  updateStats();
+ }
+
+ animation=requestAnimationFrame(loop);
+}
+
+input.addEventListener("input",()=>{
+ if(!running)return;
+
+ const value=input.value.toLocaleLowerCase("fr");
+ if(!value)return;
+
+ const target=words.find(w=>
+  w.value.toLocaleLowerCase("fr")===value
+ );
+
+ if(target){
+  target.el.classList.add("pop");
+  setTimeout(()=>target.el.remove(),350);
+
+  words=words.filter(w=>w!==target);
+
+  score+=target.value.length*10+combo*5;
+  correct+=target.value.length;
+  combo++;
+
+  if(combo%5===0){
+   toast("SUPER COMBO x"+combo+" 🔥");
+  }else{
+   const messages=["GÉNIAL ! ✨","BRAVO ! 🌟","BIEN JOUÉ ! 🎉","MAGNIFIQUE ! 💎"];
+   toast(messages[Math.floor(Math.random()*messages.length)]);
+  }
+
+  input.value="";
+  updateStats();
+ }
+});
+
+function finish(title){
+ running=false;
+ cancelAnimationFrame(animation);
+ input.disabled=true;
+
+ document.getElementById("endTitle").textContent=title;
+ document.getElementById("finalScore").textContent=score;
+
+ const minutes=Math.max((performance.now()-startTime)/60000,.001);
+ document.getElementById("finalWpm").textContent=Math.round(correct/5/minutes);
+
+ let best=0;
+ try{
+  best=Number(localStorage.getItem("motypeBest")||0);
+  if(score>best){
+   best=score;
+   localStorage.setItem("motypeBest",String(best));
+  }
+ }catch(e){}
+
+ document.getElementById("bestScore").textContent=best;
+ document.getElementById("end").style.display="flex";
+}
+
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"&&running){
+  running=false;
+  cancelAnimationFrame(animation);
+  input.disabled=true;
+  document.getElementById("endTitle").textContent="PAUSE ☕";
+  document.getElementById("finalScore").textContent=score;
+  document.getElementById("finalWpm").textContent=
+   Math.round(correct/5/Math.max((performance.now()-startTime)/60000,.001));
+  document.getElementById("bestScore").textContent=
+   Number(localStorage.getItem("motypeBest")||0);
+  document.getElementById("end").style.display="flex";
+ }
+});
+</script>
+</body>
+</html>
